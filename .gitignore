@@ -1,0 +1,6 @@
+node_modules/
+gateway/data/
+.DS_Store
+*.log
+.env
+puck/.claude/

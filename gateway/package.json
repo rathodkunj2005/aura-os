@@ -1,0 +1,19 @@
+{
+  "name": "@aura-os/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aura Gateway: ephemeral voice-session tokens, tool dispatch to OpenClaw, egress audit log",
+  "scripts": {
+    "start": "node src/index.ts",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,50 @@
+# Roadmap
+
+The bet: prove the loop on hardware people already own, then extract the OS from the working
+system — not the other way around. Kernels designed before their first app are museum pieces.
+
+## Phase 0 — the loop (this repo, now)
+
+Speak into BT earbuds or Ray-Ban Metas → phone puck app → realtime voice model → tool call →
+gateway on your own machine → OpenClaw executes → spoken confirmation. Target: <2 s
+end-to-end for a tool-calling turn.
+
+- [x] Gateway: ephemeral token mint, tool dispatch, audit log, pairing auth
+- [x] Puck: Expo app, realtime session, tool bridge
+- [ ] Live end-to-end run (needs `OPENAI_API_KEY` on the gateway machine)
+- [ ] Latency measurement harness (speak→action→speech, p50/p95)
+
+## Phase 1 — context graph
+
+- Persistent typed graph on the phone: utterances, tasks, places, people (wearer-declared)
+- Capabilities registry: tools become declared capabilities matched by intent
+- Session memory that survives app restarts; graph queries exposed to the agent as a tool
+
+## Phase 2 — privacy kernel, for real
+
+- Sensitivity labels on audio at capture; wearer-voice detection (beamforming/diarization)
+- Policy engine gating egress by label; local-only lane for sensitive labels
+- Audit UI in the puck app — receipts a human actually reads
+
+## Phase 3 — split compute
+
+- On-phone STT/small-model lane (offline + sensitive traffic)
+- Placement manifests (latency budget, power cost, sensitivity) and per-invocation routing
+- Power governor: degrade perception under thermal/battery pressure, never the voice path
+
+## Phase 4 — OGX hardware
+
+- v0 spec frozen after two independent device bring-ups (target: Brilliant Labs-class open
+  hardware + one audio-only reference design)
+- Compliance test suite; certification gates verified by teardown
+- Neutral foundation owns the mark before any vendor ships
+
+## Explicit non-goals
+
+- Displays/waveguides (until OGX v1)
+- Replacing the phone — the phone is the puck for the foreseeable thermal future
+- Training models — Aura orchestrates; it does not pretrain
+
+Open question: which vertical proves the consumer loop first — commerce ("what am I looking
+at, buy it"), memory ("what did she say her name was"), or communication (glanceless
+messaging). Phase 1's graph design differs meaningfully depending on the answer.
