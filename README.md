@@ -32,6 +32,13 @@ OPENAI_API_KEY=sk-... npm start
 # prints the pairing token and the LAN URL for the puck
 ```
 
+Or install it as an always-on macOS service (stable pairing token, survives reboots,
+secrets in `~/.aura/env`):
+
+```sh
+bash gateway/install-service.sh
+```
+
 **Puck** (iOS via Expo Go; pair your earbuds/glasses to the phone first):
 
 ```sh
@@ -41,6 +48,18 @@ npm start          # scan the QR code with the phone
 ```
 
 Enter the gateway URL and pairing token, connect, hold to talk.
+
+**Hands-free (for actual glasses use)** — push-to-talk defeats the point once the phone is
+in your pocket. Hands-free mode runs a full-duplex WebRTC session with server-side semantic
+VAD: pair your glasses/earbuds, connect once, then just speak. It needs a dev build (WebRTC
+isn't in Expo Go):
+
+```sh
+cd puck
+npx expo prebuild && npx expo run:ios --device
+```
+
+Device-specific setup (Ray-Ban Meta, Even Realities G2): [docs/devices.md](docs/devices.md).
 
 **Prerequisites for the full action loop:**
 - `OPENAI_API_KEY` set on the gateway machine (realtime API access)
@@ -54,15 +73,18 @@ Enter the gateway URL and pairing token, connect, hold to talk.
 | `docs/architecture.md` | The two-clock model, context graph, kernel primitives |
 | `docs/ogx-spec.md` | OGX draft 0.1 — hardware interface classes + certification gates |
 | `docs/privacy.md` | Privacy kernel: provenance, single egress choke point, receipts |
+| `docs/devices.md` | Hardware support matrix — Ray-Ban Meta, Even Realities G2 |
 | `docs/roadmap.md` | Phase 0 (this loop) → OGX hardware |
-| `gateway/` | Token mint, tool dispatch, audit log — `npm test` (9 tests) |
-| `puck/` | Expo app: push-to-talk WS transport, tool bridge — `npm test` |
+| `gateway/` | Token mint, tool dispatch, audit log, service installer — `npm test` |
+| `puck/` | Expo app: WS + WebRTC transports, device layer, tool bridge — `npm test` |
 
 ## Current honest limits
 
-- Push-to-talk half-duplex: WebSocket transport works in Expo Go with no native modules.
-  True full-duplex needs WebRTC via a dev build — the documented upgrade path.
-- iOS only for capture (Android's MediaRecorder can't produce PCM16 WAV).
+- Hands-free (WebRTC + server VAD) requires a dev build; Expo Go falls back to
+  push-to-talk over WebSocket.
+- iOS only for PTT capture (Android's MediaRecorder can't produce PCM16 WAV); hands-free
+  mode is the Android path once built.
+- Even Realities G2 HUD adapter is a skeleton pending the Even Hub SDK.
 - `gpt-realtime-2.1` today; GPT-Live when its API opens.
 
 License: Apache-2.0. The OGX mark and test suite are intended for a neutral foundation once

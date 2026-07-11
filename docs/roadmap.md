@@ -11,7 +11,11 @@ end-to-end for a tool-calling turn.
 
 - [x] Gateway: ephemeral token mint, tool dispatch, audit log, pairing auth
 - [x] Puck: Expo app, realtime session, tool bridge
+- [x] Hands-free: WebRTC transport + server semantic VAD (dev build)
+- [x] OGX device layer: BT-audio adapter (Ray-Ban Meta), Even G2 HUD skeleton
+- [x] Gateway as always-on macOS service (`install-service.sh`)
 - [ ] Live end-to-end run (needs `OPENAI_API_KEY` on the gateway machine)
+- [ ] Even G2 HUD adapter over BLE (blocked on Even Hub SDK)
 - [ ] Latency measurement harness (speak→action→speech, p50/p95)
 
 ## Phase 1 — context graph

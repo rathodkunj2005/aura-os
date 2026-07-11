@@ -9,9 +9,10 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { Audio } from "expo-av";
-import { RealtimeSession } from "./src/realtime";
+import { RealtimeSession, type SessionMode } from "./src/realtime";
 import { checkHealth, type GatewayConn } from "./src/toolBridge";
 import { playPcmReply, prepareAudio, startRecording, stopRecording } from "./src/audio";
+import { availableDevices, presentToDevices } from "./src/devices";
 
 interface Line {
   id: string;
@@ -23,13 +24,18 @@ export default function App() {
   const [gatewayUrl, setGatewayUrl] = useState("http://10.0.0.10:8787");
   const [pairToken, setPairToken] = useState("");
   const [status, setStatus] = useState("not connected");
+  const [mode, setMode] = useState<SessionMode>("ptt");
   const [lines, setLines] = useState<Line[]>([]);
   const [recording, setRecording] = useState(false);
   const session = useRef<RealtimeSession | null>(null);
   const rec = useRef<Audio.Recording | null>(null);
+  const devices = useRef(availableDevices());
 
   const addLine = useCallback((role: Line["role"], text: string) => {
     setLines((prev) => [...prev, { id: String(Date.now() + Math.random()), role, text }]);
+    if (role !== "system") {
+      void presentToDevices(devices.current, { type: "transcript", role, text });
+    }
   }, []);
 
   const connect = useCallback(async () => {
@@ -39,17 +45,21 @@ export default function App() {
       if (!(await checkHealth(conn))) throw new Error("gateway unreachable");
       await prepareAudio();
       session.current?.close();
-      session.current = new RealtimeSession(conn, {
-        onStatus: setStatus,
-        onTranscript: addLine,
-        onAudioReply: (pcm) => void playPcmReply(pcm),
-        onError: (err) => addLine("system", `error: ${err.message}`),
-      });
+      session.current = new RealtimeSession(
+        conn,
+        {
+          onStatus: setStatus,
+          onTranscript: addLine,
+          onAudioReply: (pcm) => void playPcmReply(pcm),
+          onError: (err) => addLine("system", `error: ${err.message}`),
+        },
+        mode,
+      );
       await session.current.connect();
     } catch (err) {
       setStatus(`failed: ${(err as Error).message}`);
     }
-  }, [gatewayUrl, pairToken, addLine]);
+  }, [gatewayUrl, pairToken, mode, addLine]);
 
   const pttDown = useCallback(async () => {
     if (!session.current?.connected) return;
@@ -96,6 +106,19 @@ export default function App() {
         autoCapitalize="none"
         autoCorrect={false}
       />
+      <View style={styles.modeRow}>
+        {(["ptt", "handsfree"] as const).map((m) => (
+          <Pressable
+            key={m}
+            style={[styles.modeButton, mode === m && styles.modeActive]}
+            onPress={() => setMode(m)}
+          >
+            <Text style={styles.modeText}>
+              {m === "ptt" ? "push to talk" : "hands-free"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       <Pressable style={styles.connect} onPress={connect}>
         <Text style={styles.connectText}>connect</Text>
       </Pressable>
@@ -111,13 +134,20 @@ export default function App() {
           </Text>
         )}
       />
-      <Pressable
-        style={[styles.ptt, recording && styles.pttActive]}
-        onPressIn={pttDown}
-        onPressOut={pttUp}
-      >
-        <Text style={styles.pttText}>{recording ? "listening…" : "hold to talk"}</Text>
-      </Pressable>
+      {mode === "ptt" ? (
+        <Pressable
+          style={[styles.ptt, recording && styles.pttActive]}
+          onPressIn={pttDown}
+          onPressOut={pttUp}
+        >
+          <Text style={styles.pttText}>{recording ? "listening…" : "hold to talk"}</Text>
+        </Pressable>
+      ) : (
+        <Text style={styles.handsfreeHint}>
+          hands-free: just speak — server VAD detects turns. Needs a dev build; audio routes
+          through your paired glasses/earbuds.
+        </Text>
+      )}
     </View>
   );
 }
@@ -156,4 +186,17 @@ const styles = StyleSheet.create({
   },
   pttActive: { backgroundColor: "#2b4bd6" },
   pttText: { color: "#e8e6e3", fontSize: 16, fontWeight: "600" },
+  modeRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  modeButton: {
+    flex: 1,
+    backgroundColor: "#17171d",
+    borderRadius: 8,
+    padding: 10,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#17171d",
+  },
+  modeActive: { borderColor: "#2b4bd6" },
+  modeText: { color: "#c9c6c0", fontSize: 13 },
+  handsfreeHint: { color: "#8a877f", fontSize: 13, marginVertical: 24, textAlign: "center" },
 });

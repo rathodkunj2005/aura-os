@@ -137,6 +137,34 @@ test("/token mints via OpenAI and audits the egress", async () => {
   await rm(dir, { recursive: true });
 });
 
+test("/token?mode=handsfree enables semantic VAD; ptt disables turn detection", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "aura-srv-"));
+  const bodies: Record<string, unknown>[] = [];
+  const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ value: "ek_test" }), { status: 200 });
+  }) as typeof fetch;
+  await withServer(
+    { config: testConfig(dir, { openaiApiKey: "sk-test" }), fetchImpl },
+    async (base) => {
+      for (const mode of ["handsfree", "ptt"]) {
+        const res = await fetch(`${base}/token?mode=${mode}`, {
+          method: "POST",
+          headers: { "x-aura-token": "test-pair-token" },
+        });
+        assert.equal(res.status, 200);
+      }
+    },
+  );
+  const [handsfree, ptt] = bodies.map(
+    (b) => (b as { session: { audio: { input: { turn_detection: unknown } } } }).session.audio
+      .input.turn_detection,
+  );
+  assert.deepEqual(handsfree, { type: "semantic_vad", interrupt_response: true });
+  assert.equal(ptt, null);
+  await rm(dir, { recursive: true });
+});
+
 test("tool dispatch routes through the agent and returns the result", async () => {
   const dir = await mkdtemp(join(tmpdir(), "aura-srv-"));
   await withServer({ config: testConfig(dir) }, async (base) => {

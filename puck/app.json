@@ -23,6 +23,15 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": false,
+          "microphonePermission": "Aura uses the microphone (or your glasses' mic over Bluetooth) to hear what you say."
+        }
+      ]
+    ]
   }
 }

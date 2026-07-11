@@ -31,13 +31,20 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(json);
 }
 
-async function mintClientSecret(deps: GatewayDeps): Promise<Record<string, unknown>> {
+async function mintClientSecret(
+  deps: GatewayDeps,
+  mode: "ptt" | "handsfree",
+): Promise<Record<string, unknown>> {
   const { config, fetchImpl = fetch } = deps;
   if (!config.openaiApiKey) {
     throw Object.assign(new Error("OPENAI_API_KEY is not set on the gateway machine"), {
       status: 503,
     });
   }
+  // ptt: the puck commits audio buffers manually. handsfree: server-side
+  // semantic VAD detects turns on the continuous WebRTC mic track.
+  const turnDetection =
+    mode === "handsfree" ? { type: "semantic_vad", interrupt_response: true } : null;
   const resp = await fetchImpl("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: {
@@ -51,7 +58,10 @@ async function mintClientSecret(deps: GatewayDeps): Promise<Record<string, unkno
         model: config.realtimeModel,
         instructions: INSTRUCTIONS,
         tools: toolDefs(),
-        audio: { output: { voice: config.voice } },
+        audio: {
+          input: { turn_detection: turnDetection },
+          output: { voice: config.voice },
+        },
       },
     }),
   });
@@ -80,11 +90,12 @@ export function buildServer(deps: GatewayDeps) {
       }
 
       if (req.method === "POST" && url.pathname === "/token") {
-        const secret = await mintClientSecret(deps);
+        const mode = url.searchParams.get("mode") === "handsfree" ? "handsfree" : "ptt";
+        const secret = await mintClientSecret(deps, mode);
         await audit.append({
           event: "token-mint",
           destination: "api.openai.com",
-          summary: `ephemeral realtime session (${config.realtimeModel}), 600s TTL`,
+          summary: `ephemeral realtime session (${config.realtimeModel}, ${mode}), 600s TTL`,
           ok: true,
         });
         return send(res, 200, { ...secret, model: config.realtimeModel });

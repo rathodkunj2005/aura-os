@@ -29,8 +29,9 @@ export async function checkHealth(conn: GatewayConn): Promise<boolean> {
 /** Mint an ephemeral realtime session token; the API key never leaves the gateway machine. */
 export async function mintToken(
   conn: GatewayConn,
+  mode: "ptt" | "handsfree" = "ptt",
 ): Promise<{ value: string; model: string }> {
-  const body = await gatewayFetch(conn, "/token", { method: "POST" });
+  const body = await gatewayFetch(conn, `/token?mode=${mode}`, { method: "POST" });
   const value = (body.value as string) ?? ((body.client_secret as { value: string })?.value);
   if (!value) throw new Error("gateway returned no client secret");
   return { value, model: (body.model as string) ?? "gpt-realtime-2.1" };
