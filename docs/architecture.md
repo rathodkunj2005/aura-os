@@ -96,8 +96,9 @@ BT earbuds / Ray-Ban Meta ── Bluetooth audio ── Phone puck (Expo app)
 ```
 
 The gateway mints ephemeral voice-session tokens so the long-lived API key never leaves the
-user's machine, and it is the single egress choke point the audit log wraps — the privacy
-kernel starting as ~200 lines of code rather than a whitepaper.
+user's machine, and it is the choke point for every tool call, which the audit log wraps — the
+privacy kernel starting as a few hundred lines of code rather than a whitepaper. Microphone audio
+does not pass through it yet ([privacy.md](privacy.md)).
 
 Open question: how much of the context graph can live on the phone before cross-device sync
 becomes the hard problem — and whether CRDTs or a single-writer phone-primary model wins.

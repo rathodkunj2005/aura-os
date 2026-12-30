@@ -27,9 +27,22 @@ The gateway in this repo is the seed of principle 2 and 3:
 - The OpenAI API key lives only on the gateway machine. The phone receives short-lived
   ephemeral session tokens (`/token`), so a lost or compromised phone leaks nothing durable.
 - Every token mint and every tool dispatch is appended to `gateway/data/audit.jsonl` with
-  timestamp, destination, and argument summary. `GET /audit` returns the user's own receipts.
-- The phone pairs to the gateway with a per-boot pairing token; unauthenticated LAN clients
-  get nothing.
+  timestamp, destination, the names of the arguments and the size of the result, never their
+  content. `GET /audit` returns the user's own receipts.
+- The phone pairs to the gateway with a pairing token (new at every start unless
+  `AURA_PAIR_TOKEN` is set); LAN clients without it learn only that a gateway is running.
+- Files in `gateway/data/` are created readable by their owner only.
+- Closing or losing a hands-free session turns the phone's microphone off, and push-to-talk
+  recordings are deleted from the phone once sent.
+
+Where it falls short of the principles above:
+
+- **The choke point covers tools, not audio.** The microphone stream goes straight from the
+  phone to OpenAI. The log shows when a session was opened, not what was said in it.
+- **Tool results go to OpenAI too.** The voice model has to read a result to speak it. That
+  includes any saved notes that match a question. Receipts say so in their destination.
+- **The LAN hop is plain HTTP.** Someone who can read traffic on the same Wi-Fi can read tool
+  calls and the pairing token. Use a network you trust, or a VPN between phone and gateway.
 
 What it does not yet implement: sensitivity labels on audio frames, bystander detection, or
 policy-gated placement. Those land with the perception layer, not before — labels without
