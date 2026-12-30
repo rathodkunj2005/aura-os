@@ -1,3 +1,5 @@
+import type { TurnTiming } from "./turnTimer.ts";
+
 export interface GatewayConn {
   url: string;
   pairToken: string;
@@ -48,4 +50,9 @@ export async function callTool(
     body: JSON.stringify(args),
   });
   return body.result as string;
+}
+
+/** Hand one turn's timing to the gateway, for `npm run latency` there. */
+export async function reportTiming(conn: GatewayConn, timing: TurnTiming): Promise<void> {
+  await gatewayFetch(conn, "/latency", { method: "POST", body: JSON.stringify(timing) });
 }

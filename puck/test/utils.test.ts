@@ -21,6 +21,15 @@ test("wav header wrap/strip round-trips PCM16", () => {
   assert.deepEqual(stripWavHeader(wav), pcm);
 });
 
+test("stripWavHeader finds audio behind the filler chunk iOS writes", () => {
+  const wav = pcm16ToWav(new Uint8Array([1, 2, 3, 4]));
+  const filler = new Uint8Array(8 + 4044); // puts the audio at 4096, as iOS does
+  filler.set([...Buffer.from("FLLR")]);
+  new DataView(filler.buffer).setUint32(4, 4044, true);
+  const padded = concatBytes([wav.subarray(0, 36), filler, wav.subarray(36)]);
+  assert.deepEqual(stripWavHeader(padded), new Uint8Array([1, 2, 3, 4]));
+});
+
 test("stripWavHeader rejects non-WAV bytes", () => {
   assert.throws(() => stripWavHeader(new Uint8Array(64)));
 });

@@ -1,4 +1,4 @@
-import type { ConnectOptions, Transport, TransportCallbacks } from "./types";
+import type { ConnectOptions, Transport, TransportCallbacks } from "./types.ts";
 
 export class WsTransport implements Transport {
   private ws: WebSocket | null = null;
@@ -33,8 +33,12 @@ export class WsTransport implements Transport {
   }
 
   close(): void {
-    this.ws?.close();
+    const ws = this.ws;
     this.ws = null;
+    if (!ws) return;
+    // A close we asked for isn't a dropped connection.
+    ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
+    ws.close();
   }
 
   get connected(): boolean {
