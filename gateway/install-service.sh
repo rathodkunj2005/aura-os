@@ -3,6 +3,7 @@
 # Creates ~/.aura/env for secrets (chmod 600) and a stable pairing token,
 # so the puck doesn't need re-pairing after every reboot.
 set -euo pipefail
+umask 077 # the env file and the log both hold the pairing token
 
 GATEWAY_DIR="$(cd "$(dirname "$0")" && pwd)"
 AURA_DIR="$HOME/.aura"
@@ -11,7 +12,18 @@ PLIST="$HOME/Library/LaunchAgents/ai.aura.gateway.plist"
 NODE_BIN="$(command -v node)"
 LABEL="ai.aura.gateway"
 
+# launchd starts services with a bare PATH, so `openclaw` (and the `node` its
+# script runs on) would not be found. Keep the ones this shell uses.
+SERVICE_PATH="$(dirname "$NODE_BIN"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+if OPENCLAW_BIN="$(command -v openclaw)"; then
+  SERVICE_PATH="$(dirname "$OPENCLAW_BIN"):$SERVICE_PATH"
+else
+  echo "note: openclaw is not on your PATH — delegate_task and send_message need it."
+  echo "      Install it, then run this script again."
+fi
+
 mkdir -p "$AURA_DIR"
+chmod 700 "$AURA_DIR"
 
 if [ ! -f "$ENV_FILE" ]; then
   PAIR_TOKEN="$(openssl rand -hex 16)"
@@ -39,6 +51,11 @@ cat > "$PLIST" <<EOF
     <string>-c</string>
     <string>set -a; source "$ENV_FILE"; set +a; exec "$NODE_BIN" "$GATEWAY_DIR/src/index.ts"</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>$SERVICE_PATH</string>
+  </dict>
+  <key>Umask</key><integer>63</integer>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>$AURA_DIR/gateway.log</string>
