@@ -14,15 +14,26 @@ end-to-end for a tool-calling turn.
 - [x] Hands-free: WebRTC transport + server semantic VAD (dev build)
 - [x] OGX device layer: BT-audio adapter (Ray-Ban Meta), Even G2 HUD skeleton
 - [x] Gateway as always-on macOS service (`install-service.sh`)
+- [x] Latency measurement harness (speak→action→speech, p50/p95): the puck times each turn,
+      `npm run latency` in `gateway/` sums them up. No real turns measured yet.
 - [ ] Live end-to-end run (needs `OPENAI_API_KEY` on the gateway machine)
-- [ ] Even G2 HUD adapter over BLE (blocked on Even Hub SDK)
-- [ ] Latency measurement harness (speak→action→speech, p50/p95)
+- [ ] Even G2 HUD as an Even Hub web app that talks to the gateway ([devices.md](devices.md))
+- [ ] GPT-Live for hands-free. Its API is open (`gpt-live-1.2`). What changes: the gateway creates
+      the session and trades the phone's WebRTC offer for an answer, so no ephemeral token; tools
+      run through a second, delegated model; there is no push-to-talk; and it bills by the minute,
+      idle time included, which matters for a session meant to stay open.
+      See OpenAI's [migration guide](https://developers.openai.com/api/docs/guides/live-migration)
+      and [prices](https://developers.openai.com/api/docs/models/gpt-live-1.2).
+
+Hands-free timings start when the server decides you have stopped talking, so they leave out the
+wait it adds to be sure. Push-to-talk timings start when you let go of the button.
 
 ## Phase 1 — context graph
 
 - Persistent typed graph on the phone: utterances, tasks, places, people (wearer-declared)
 - Capabilities registry: tools become declared capabilities matched by intent
 - Session memory that survives app restarts; graph queries exposed to the agent as a tool
+  (first step done: `recall_notes` searches saved notes by keyword, across sessions)
 
 ## Phase 2 — privacy kernel, for real
 

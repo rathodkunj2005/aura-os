@@ -8,10 +8,16 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import type { Audio } from "expo-av";
+import { useAudioRecorder } from "expo-audio";
 import { RealtimeSession, type SessionMode } from "./src/realtime";
 import { checkHealth, type GatewayConn } from "./src/toolBridge";
-import { playPcmReply, prepareAudio, startRecording, stopRecording } from "./src/audio";
+import {
+  prepareAudio,
+  RECORDING_OPTIONS,
+  ReplyPlayer,
+  startRecording,
+  stopRecording,
+} from "./src/audio";
 import { availableDevices, presentToDevices } from "./src/devices";
 
 interface Line {
@@ -28,7 +34,10 @@ export default function App() {
   const [lines, setLines] = useState<Line[]>([]);
   const [recording, setRecording] = useState(false);
   const session = useRef<RealtimeSession | null>(null);
-  const rec = useRef<Audio.Recording | null>(null);
+  const recorder = useAudioRecorder(RECORDING_OPTIONS);
+  const player = useRef(new ReplyPlayer());
+  /** Settles once the mic is running, so a quick tap can't stop it before it starts. */
+  const recordingStarted = useRef<Promise<boolean> | null>(null);
   const devices = useRef(availableDevices());
 
   const addLine = useCallback((role: Line["role"], text: string) => {
@@ -43,14 +52,15 @@ export default function App() {
       const conn: GatewayConn = { url: gatewayUrl.replace(/\/$/, ""), pairToken };
       setStatus("checking gateway…");
       if (!(await checkHealth(conn))) throw new Error("gateway unreachable");
-      await prepareAudio();
       session.current?.close();
+      player.current.stop();
+      await prepareAudio(mode);
       session.current = new RealtimeSession(
         conn,
         {
           onStatus: setStatus,
           onTranscript: addLine,
-          onAudioReply: (pcm) => void playPcmReply(pcm),
+          onAudioReply: (pcm) => player.current.play(pcm),
           onError: (err) => addLine("system", `error: ${err.message}`),
         },
         mode,
@@ -61,28 +71,42 @@ export default function App() {
     }
   }, [gatewayUrl, pairToken, mode, addLine]);
 
+  const changeMode = useCallback((next: SessionMode) => {
+    // A session can't change mode, so don't leave the other kind running behind this one's UI.
+    session.current?.close();
+    player.current.stop();
+    setMode(next);
+    setStatus("not connected");
+  }, []);
+
   const pttDown = useCallback(async () => {
-    if (!session.current?.connected) return;
-    try {
-      rec.current = await startRecording();
-      setRecording(true);
-      setStatus("listening…");
-    } catch (err) {
-      addLine("system", `mic error: ${(err as Error).message}`);
-    }
-  }, [addLine]);
+    if (!session.current?.connected || recordingStarted.current) return;
+    player.current.stop();
+    session.current.interrupt();
+    setRecording(true);
+    setStatus("listening…");
+    recordingStarted.current = startRecording(recorder).then(
+      () => true,
+      (err: Error) => {
+        addLine("system", `mic error: ${err.message}`);
+        return false;
+      },
+    );
+  }, [addLine, recorder]);
 
   const pttUp = useCallback(async () => {
-    if (!rec.current) return;
+    if (!recordingStarted.current) return;
     setRecording(false);
     try {
-      const pcmBase64 = await stopRecording(rec.current);
-      rec.current = null;
-      session.current?.sendUtterance(pcmBase64);
+      if (await recordingStarted.current) {
+        session.current?.sendUtterance(await stopRecording(recorder));
+      }
     } catch (err) {
       addLine("system", `send error: ${(err as Error).message}`);
+    } finally {
+      recordingStarted.current = null;
     }
-  }, [addLine]);
+  }, [addLine, recorder]);
 
   return (
     <View style={styles.container}>
@@ -111,7 +135,7 @@ export default function App() {
           <Pressable
             key={m}
             style={[styles.modeButton, mode === m && styles.modeActive]}
-            onPress={() => setMode(m)}
+            onPress={() => m !== mode && changeMode(m)}
           >
             <Text style={styles.modeText}>
               {m === "ptt" ? "push to talk" : "hands-free"}

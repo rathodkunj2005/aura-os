@@ -1,17 +1,25 @@
-/** Extract raw PCM from a WAV file by locating its `data` chunk (header size varies). */
+/**
+ * Extract raw PCM from a WAV file by walking its chunks to `data`. iOS pads its
+ * recordings with a filler chunk of about 4 KB first, so the audio can start
+ * well past the classic 44-byte header.
+ */
 export function stripWavHeader(wav: Uint8Array): Uint8Array {
-  for (let i = 12; i < Math.min(wav.length - 8, 512); i++) {
-    if (wav[i] === 0x64 && wav[i + 1] === 0x61 && wav[i + 2] === 0x74 && wav[i + 3] === 0x61) {
-      const size =
-        wav[i + 4] | (wav[i + 5] << 8) | (wav[i + 6] << 16) | (wav[i + 7] << 24);
-      const start = i + 8;
-      return wav.subarray(start, Math.min(start + size, wav.length));
-    }
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const tag = (at: number) => String.fromCharCode(...wav.subarray(at, at + 4));
+  if (wav.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") {
+    throw new Error("recording is not a WAV file");
+  }
+  let at = 12;
+  while (at + 8 <= wav.length) {
+    const size = view.getUint32(at + 4, true);
+    const start = at + 8;
+    if (tag(at) === "data") return wav.subarray(start, Math.min(start + size, wav.length));
+    at = start + size + (size % 2); // chunks are padded to an even length
   }
   throw new Error("no data chunk found in WAV");
 }
 
-/** Wrap raw PCM16 in a minimal WAV header so expo-av can play it. */
+/** Wrap raw PCM16 in a minimal WAV header so the audio player accepts it. */
 export function pcm16ToWav(pcm: Uint8Array, sampleRate = 24000, channels = 1): Uint8Array {
   const header = new ArrayBuffer(44);
   const v = new DataView(header);

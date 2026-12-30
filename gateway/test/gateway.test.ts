@@ -17,6 +17,7 @@ function testConfig(dataDir: string, overrides: Partial<GatewayConfig> = {}): Ga
     pairToken: "test-pair-token",
     dataDir,
     realtimeModel: "gpt-realtime-2.1",
+    transcribeModel: "gpt-4o-mini-transcribe",
     voice: "marin",
     ...overrides,
   };
@@ -180,7 +181,7 @@ test("tool dispatch routes through the agent and returns the result", async () =
   await rm(dir, { recursive: true });
 });
 
-test("unknown tool returns an error status", async () => {
+test("unknown tool returns 404", async () => {
   const dir = await mkdtemp(join(tmpdir(), "aura-srv-"));
   await withServer({ config: testConfig(dir) }, async (base) => {
     const res = await fetch(`${base}/tools/nope`, {
@@ -188,7 +189,7 @@ test("unknown tool returns an error status", async () => {
       headers: { "x-aura-token": "test-pair-token", "content-type": "application/json" },
       body: "{}",
     });
-    assert.equal(res.status, 500);
+    assert.equal(res.status, 404);
   });
   await rm(dir, { recursive: true });
 });

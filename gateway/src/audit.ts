@@ -1,5 +1,5 @@
-import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { JsonlFile } from "./jsonl.ts";
 
 export interface AuditEntry {
   ts: string;
@@ -7,43 +7,28 @@ export interface AuditEntry {
   event: string;
   /** Where it went (or came from). */
   destination: string;
-  /** Human-readable summary. Never raw payloads — receipts, not copies. */
+  /** Human-readable summary. Never raw payloads: receipts, not copies. */
   summary: string;
   ok: boolean;
 }
 
 /**
- * Append-only egress log. Every byte that leaves the user's machine gets a
- * receipt here; GET /audit serves it back to the user. Seed of the privacy
- * kernel's "receipts" principle (docs/privacy.md).
+ * Append-only log of what passes through the gateway; GET /audit serves it back
+ * to the user. Seed of the privacy kernel's "receipts" principle
+ * (docs/privacy.md, which also says what this log cannot see).
  */
 export class AuditLog {
-  private readonly file: string;
-  private ready: Promise<unknown> | null = null;
+  private readonly log: JsonlFile<AuditEntry>;
 
   constructor(dataDir: string) {
-    this.file = join(dataDir, "audit.jsonl");
-    this.ready = mkdir(dataDir, { recursive: true });
+    this.log = new JsonlFile(join(dataDir, "audit.jsonl"));
   }
 
-  async append(entry: Omit<AuditEntry, "ts">): Promise<void> {
-    await this.ready;
-    const full: AuditEntry = { ts: new Date().toISOString(), ...entry };
-    await appendFile(this.file, JSON.stringify(full) + "\n", "utf8");
+  append(entry: Omit<AuditEntry, "ts">): Promise<void> {
+    return this.log.append({ ts: new Date().toISOString(), ...entry });
   }
 
-  async read(limit = 200): Promise<AuditEntry[]> {
-    await this.ready;
-    let raw: string;
-    try {
-      raw = await readFile(this.file, "utf8");
-    } catch {
-      return [];
-    }
-    return raw
-      .split("\n")
-      .filter(Boolean)
-      .slice(-limit)
-      .map((line) => JSON.parse(line) as AuditEntry);
+  read(limit = 200): Promise<AuditEntry[]> {
+    return this.log.read(limit);
   }
 }

@@ -6,13 +6,10 @@ import type { AuraDevice, DeviceEvent } from "./types";
  * the waveguide — while voice audio rides a separate BT audio device
  * (earbuds) or the phone itself.
  *
- * Status: skeleton. Wiring it up requires:
- *  1. a BLE stack in the dev build (react-native-ble-plx),
- *  2. the G2 text protocol — either the official Even Hub SDK once its
- *     portal opens, or the community protocol reverse-engineered for the G1
- *     (BLE UART service; left/right arms are separate peripherals).
- * The class exists now so the presentation routing, capability model, and UI
- * don't change when the hardware arrives.
+ * Status: placeholder. Even Hub apps are web pages inside Even's own phone app
+ * and get no direct Bluetooth access, so the HUD can't be driven from here with
+ * the official SDK; docs/devices.md has the plan. The class keeps the
+ * presentation routing and capability model honest about a second surface.
  */
 export class EvenRealitiesDevice implements AuraDevice {
   readonly id = "even-g2";
@@ -22,7 +19,7 @@ export class EvenRealitiesDevice implements AuraDevice {
 
   async connect(): Promise<void> {
     throw new Error(
-      "Even G2 support needs a dev build with BLE and the Even Hub SDK / G1 community protocol — see docs/devices.md",
+      "Even G2 support is not built yet — see docs/devices.md",
     );
   }
 
@@ -36,7 +33,7 @@ export class EvenRealitiesDevice implements AuraDevice {
 
   async present(event: DeviceEvent): Promise<void> {
     if (!this.isConnected) return;
-    // TODO(even-hub): chunk text to the HUD's line width and push over BLE.
+    // TODO(even-hub): hand the text to the Even Hub page through the gateway.
     void event;
   }
 }
